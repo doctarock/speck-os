@@ -72,6 +72,8 @@ verify() {  # verify <dir> <label> <media 0|1>
   expect "$label: broker, setup page and installer present" bash -c "test -f '$r/usr/lib/speck-os/broker/setup/index.html' && test -x '$r/usr/lib/speck-os/speck-install'"
   # current and /usr/local/bin links are absolute: resolve them inside the installed tree.
   expect "$label: Speck slot built and current" bash -c "test -f '$r/opt/speck/slots/a/dist/server.js' && [ \"\$(readlink '$r/opt/speck/current')\" = /opt/speck/slots/a ]"
+  # Genesis refuses a plugin whose hash isn't on the allowlist, and only logs it.
+  expect "$label: Speck trusts this build of the os-system plugin" bash -c "grep -q \"\$(sha256sum < '$r/opt/speck/slots/a/plugins/os-system/os-system-plugin.js' | cut -d' ' -f1)\" '$r/opt/speck/slots/a/plugins/.runtime/plugin-trust.json'"
   expect "$label: llama-server built and linked" bash -c "test -x '$r/opt/llama.cpp/build-vulkan/bin/llama-server' && [ \"\$(readlink '$r/usr/local/bin/llama-server')\" = /opt/llama.cpp/build-vulkan/bin/llama-server ]"
   expect "$label: voice models in @speck-infer" bash -c "ls '$r'/var/lib/speck-infer/voice/ | grep -q kroko"
   expect "$label: kiosk + broker + workers enabled" bash -c "test -L '$r/etc/systemd/system/graphical.target.wants/speck-kiosk.service' && test -L '$r/etc/systemd/system/multi-user.target.wants/speck-broker.service' && test -L '$r/etc/systemd/system/multi-user.target.wants/infer@worker.service'"
@@ -132,7 +134,7 @@ Description=Installer test probe (test images only)
 After=speck-broker.service
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'for i in $(seq 1 600); do s=$(curl -fsS --max-time 3 http://127.0.0.1:4399/api/setup/needed) && break; sleep 2; done; h=down; for i in $(seq 1 300); do h=$(curl -fsS --max-time 3 http://127.0.0.1:4310/api/health) && break; h=down; sleep 2; done; f=$(systemctl --failed --no-legend --plain | cut -d" " -f1 | tr "\\n" " "); n=down; for i in $(seq 1 60); do curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:8765/health && { n=up; break; }; sleep 2; done; k=down; for i in $(seq 1 60); do pgrep -u speck-ui -f "/usr/lib/chromium/chromium .*--kiosk" >/dev/null && { k=up; break; }; sleep 2; done; echo "SPECK-TEST setup=$s speck=$h nli=$n kiosk=$k failed=[$f]" > /dev/ttyS0'
+ExecStart=/bin/sh -c 'for i in $(seq 1 600); do s=$(curl -fsS --max-time 3 http://127.0.0.1:4399/api/setup/needed) && break; sleep 2; done; h=down; for i in $(seq 1 300); do h=$(curl -fsS --max-time 3 http://127.0.0.1:4310/api/health) && break; h=down; sleep 2; done; t=$(curl -fsS --max-time 30 http://127.0.0.1:4310/api/tools/config | grep -o "name.:.os_[a-z_]*" | sort -u | wc -l); f=$(systemctl --failed --no-legend --plain | cut -d" " -f1 | tr "\\n" " "); n=down; for i in $(seq 1 60); do curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:8765/health && { n=up; break; }; sleep 2; done; k=down; for i in $(seq 1 60); do pgrep -u speck-ui -f "/usr/lib/chromium/chromium .*--kiosk" >/dev/null && { k=up; break; }; sleep 2; done; echo "SPECK-TEST setup=$s speck=$h tools=$t nli=$n kiosk=$k failed=[$f]" > /dev/ttyS0'
 [Install]
 WantedBy=multi-user.target
 UNIT
@@ -165,6 +167,7 @@ UNIT
   [ "$ok" = 1 ] || { fail "booted far enough to report"; tail -40 "$T/boot.log"; }
   echo "$probe" | grep -q '"needed":true' && pass "booted; first-boot setup is waiting on :4399" || fail "first-boot setup served"
   echo "$probe" | grep -q 'speck={"ok":true}' && pass "Speck is up and healthy (no models yet)" || fail "Speck healthy"
+  echo "$probe" | grep -qE 'tools=[1-9]' && pass "the agent has its os-system tools" || fail "the agent has its os-system tools"
   echo "$probe" | grep -qE 'failed=\[ *\]' && pass "no failed units" || fail "no failed units"
   echo "$probe" | grep -q 'nli=up' && pass "NLI checker service up" || fail "NLI checker service up"
   echo "$probe" | grep -q 'kiosk=up' && pass "Chromium kiosk running" || fail "Chromium kiosk running"
