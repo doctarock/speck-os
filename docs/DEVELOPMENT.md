@@ -232,7 +232,7 @@ Afterwards, the recovery console's *Network & time zone* button opens the same n
 - [ ] Say "Hey Speck" a few times in your own voice and check how often the wake word is caught (the voice bubble switches to "Listening"). The tests use synthetic voices only.
 
 Tests:
-- `node --test broker/test/*.test.mjs`: 64 tests (ops, boot fallback, updates, recovery console, hardware and eGPU, first-boot setup and installer).
+- `node --test broker/test/*.test.mjs`: 67 tests (ops, boot fallback, updates, plugin trust, recovery console, hardware and eGPU, first-boot setup and installer).
 - `cd voice && npm ci && npm test`: 8 tests (service protocol, origin checks, injection, browser choice).
 - `node voice/test/e2e-chrome.mjs <chrome> <models dir>`: a real Chromium or Chrome and real models, using a synthesised "Hey Speck…" recording as the microphone.
 - `cd nli && npm ci && npm test`: 8 tests (the sidecar API, label mapping, int8 + bounded threads, one check at a time, the self-check refusing a mis-quantized graph).

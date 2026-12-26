@@ -33,6 +33,17 @@ else
   git -C "$work/speck" archive --format=tar.gz -o "$OUT/speck-src.tar.gz" HEAD
 fi
 
+# The os-system plugin needs a recent enough Genesis inside Speck. Genesis only logs a refusal, so
+# without this check an image would ship with an agent that has no tools to manage the machine.
+need=$(sed -n 's/.*coreApiMin: "\([0-9.]*\)".*/\1/p' "$HERE/plugins/os-system/os-system-plugin.js" | head -1)
+helpers=vendor/genesis-runtime/lib/plugin-system-helpers.js
+have=$({ tar -xzOf "$OUT/speck-src.tar.gz" "$helpers" 2>/dev/null || tar -xzOf "$OUT/speck-src.tar.gz" "./$helpers"; } \
+  | sed -n 's/.*CORE_PLUGIN_API_VERSION = "\([0-9.]*\)".*/\1/p')
+if [ -z "$need" ] || [ -z "$have" ] || [ "$(printf '%s\n' "$need" "$have" | sort -V | head -1)" != "$need" ]; then
+  echo "$version: its Genesis has plugin API ${have:-unknown}, but the os-system plugin needs ${need:-unknown}" >&2
+  exit 1
+fi
+
 echo "$version" > "$OUT/SPECK_VERSION"
 cp "$OUT/SPECK_VERSION" "$OUT/speck-src.version"
 echo "$version"

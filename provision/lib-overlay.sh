@@ -14,7 +14,8 @@ install_overlay() {  # install_overlay [<slot dir to apply it to>...]
   for slot in "$@"; do
     [ -d "$slot" ] || continue
     cp -a "$OVERLAY/." "$slot/"
-    chown -R speck:speck "$slot/plugins/os-system" "$slot/profiles/speck-os.json"
+    node "$REPO/broker/lib/plugin-trust.mjs" "$slot" os-system
+    chown -R speck:speck "$slot/plugins/.runtime" "$slot/plugins/os-system" "$slot/profiles/speck-os.json"
   done
 }
 

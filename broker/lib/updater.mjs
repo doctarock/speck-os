@@ -1,3 +1,4 @@
+import { trustPlugin } from "./plugin-trust.mjs";
 import fs from "node:fs/promises";
 
 /**
@@ -75,6 +76,7 @@ export function createUpdater({ run, health, audit, links, stateGuard, history, 
       if (result.code !== 0) return result;
       result = await run("cp", ["-a", `${cfg.overlay}/.`, `${dir}/`]);
       if (result.code !== 0) return result;
+      await trustPlugin(dir, "os-system");
       await run("install", ["-d", "-o", cfg.serviceUser, "-g", cfg.serviceUser, cfg.npmCache]);
       return run("chown", ["-R", `${cfg.serviceUser}:${cfg.serviceUser}`, dir]);
     });
